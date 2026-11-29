@@ -13,7 +13,7 @@ export default function Navigation() {
             isAuthenticated ?
                 <>
                     <Link to="/">Home</Link>
-                    <button onClick={() => dispatch(logout())}>Sign out</button>
+                    <button onClick={() => void dispatch(logout())}>Sign out</button>
                 </>
                 :
                 <>
