@@ -8,7 +8,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { createExpenseSchema, createGroupSchema, createSettlementSchema } from '@billbook/shared/groups';
 import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from '@billbook/shared/groups';
 import { validate } from '../middleware/validate.js';
-import z from 'zod';
+import { groupParamsSchema } from '@billbook/shared/params';
 
 const router = Router();
 
@@ -54,7 +54,7 @@ router.get("/", authenticate, async (req: Request, res: Response) => {
 
 router.get("/:id", authenticate, async (req: Request, res: Response) => {
 
-    const groupId = Number(req.params.id);
+    const { id: groupId } = groupParamsSchema.parse(req.params);
     const { id: userId, role } = req.user!;
 
     const group = await prisma.group.findUnique({
@@ -118,7 +118,7 @@ router.post("/", authenticate, validate(createGroupSchema), async (req: Request,
 });
 
 router.post("/:id/expenses", authenticate, validate(createExpenseSchema), async (req: Request, res: Response) => {
-    const groupId = Number(req.params.id);
+    const { id: groupId } = groupParamsSchema.parse(req.params);
     const { id: payerId } = req.user!;
     const { expense, shares } = req.body as CreateExpenseInput;
     const { description, amountCents, currency } = expense;
@@ -149,7 +149,7 @@ router.post("/:id/expenses", authenticate, validate(createExpenseSchema), async 
 });
 
 router.post("/:id/settlements", authenticate, validate(createSettlementSchema), async (req: Request, res: Response) => {
-    const groupId = Number(req.params.id);
+    const { id: groupId } = groupParamsSchema.parse(req.params);
     const { id: userFromId } = req.user!;
     const { userToId, amountCents, currency } = req.body as CreateSettlementInput;
 
@@ -173,23 +173,5 @@ router.post("/:id/settlements", authenticate, validate(createSettlementSchema), 
     res.status(201).json(result);
 });
 
-router.post("/join/:inviteCode", authenticate, async (req: Request, res: Response) => {
-    const userId = req.user!.id;
-    const inviteCode = z.uuid().safeParse(req.params.inviteCode).data;
-
-    if (!inviteCode) {
-        res.status(404).json({ error: "Group not found" });
-        return;
-    }
-
-    const group = await prisma.group.update({
-        where: { inviteCode },
-        data: {
-            members: { connect: { id: userId } }
-        }
-    });
-
-    return res.json(group);
-});
 
 export default router;

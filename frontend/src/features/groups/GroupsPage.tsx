@@ -1,10 +1,11 @@
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { groupsApi } from "../../api/endpoints";
 import { isActiveUser } from "../../types";
 import BalanceEntries from "../../components/BalanceEntries";
 
 export default function GroupsPage() {
+    const navigate = useNavigate();
     const { isPending, error, data } = useQuery({
         queryKey: ["groups"],
         queryFn: () => groupsApi.getAll()
@@ -21,6 +22,7 @@ export default function GroupsPage() {
     return (
         <>
             <h1>Groups</h1>
+            <button onClick={() => void navigate("groups/create")}></button>
             {data.map((groupSummary) => 
             <Link key={groupSummary.group.id} to={`/groups/${groupSummary.group.id}`}>
                 <article>

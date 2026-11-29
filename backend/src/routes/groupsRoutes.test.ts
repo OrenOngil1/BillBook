@@ -140,7 +140,7 @@ describe(`POST ${ROUTE}/`, () => {
 describe(`POST ${ROUTE}/:id/expenses`, () => {
     // The sender's token identifies the payer.
     it.each([
-        { cond: "group not found", groupId: 0, senderId: 1, memberId: 2, findManyValue: [] }, 
+        { cond: "group not found", groupId: 999, senderId: 1, memberId: 2, findManyValue: [] }, 
         { cond: "sender is not a member", groupId: 1, senderId: 3, memberId: 1, findManyValue: [{ id: 1 }] }
     ])("returns 404 when $cond", async ({ groupId, senderId, memberId, findManyValue }) => {
        const expense = {

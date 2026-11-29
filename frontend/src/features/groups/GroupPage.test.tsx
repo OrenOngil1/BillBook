@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { groupsApi } from "../../api/endpoints";
@@ -22,6 +23,7 @@ const LEDGER: GroupLedger = {
         id: GROUP_ID,
         name: "Trip",
         createdAt: "2026-01-01T00:00:00.000Z",
+        inviteCode: "00000000-0000-4000-8000-000000000007",
         members: [ME, ALICE, BOB],
         expenses: [
             {
@@ -168,5 +170,32 @@ describe("GroupPage", () => {
             "You are owed $1.00 by Bob",
             "You are owed ₪3.00 by Bob",
         ]);
+    });
+
+    describe("copying the invite link", () => {
+        const inviteUrl = `${window.location.origin}/invites/${LEDGER.group.inviteCode}`;
+
+        it("copies the link and says so", async () => {
+            // userEvent.setup() swaps in a clipboard jsdom lacks, so the copied text can be read back.
+            const user = userEvent.setup();
+            renderPage();
+
+            await user.click(await screen.findByRole("button", { name: "Copy link" }));
+
+            // The status element is always rendered (so screen readers announce changes), so wait on its text.
+            expect(await screen.findByText("Link copied")).toHaveRole("status");
+            expect(await navigator.clipboard.readText()).toBe(inviteUrl);
+        });
+
+        it("shows the link to copy by hand when the clipboard refuses", async () => {
+            const user = userEvent.setup();
+            vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+            renderPage();
+
+            await user.click(await screen.findByRole("button", { name: "Copy link" }));
+
+            expect(await screen.findByText(/^Couldn't copy/)).toHaveTextContent(inviteUrl);
+            expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
+        });
     });
 });

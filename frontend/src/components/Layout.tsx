@@ -1,7 +1,7 @@
 import { Outlet } from 'react-router';
 import Navigation from './Navigation';
 
-export function Layout() {
+export default function Layout() {
     return (
         <>
             <Navigation />

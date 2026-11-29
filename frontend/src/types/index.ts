@@ -20,6 +20,7 @@ export type Member = Pick<User, "id" | "username">;
 export type Group = Stored<Pick<CreateGroupInput, "name">>;
 
 export type GroupDetails = Group & {
+    inviteCode: string;
     members: Member[];
     expenses: (Stored<Expense> & { shares: Share[] })[];
     settlements: Stored<Settlement>[];

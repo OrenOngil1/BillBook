@@ -6,19 +6,20 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { authApi } from "../../api/endpoints";
 import { ApiError } from "../../api/errors";
 import { createTestStore, TEST_USER } from "../../../tests/store";
-import { RegisterPage } from "./RegisterPage";
+import RegisterPage from "./RegisterPage";
 
 vi.mock(import("../../api/endpoints"));
 
 const VALID = { email: "me@example.com", username: "Me", password: "correct horse battery" };
 
-function renderPage() {
+function renderPage(state?: { from: { pathname: string } }) {
     render(
         <Provider store={createTestStore(null)}>
-            <MemoryRouter initialEntries={["/register"]}>
+            <MemoryRouter initialEntries={[{ pathname: "/register", state }]}>
                 <Routes>
                     <Route path="/register" element={<RegisterPage />} />
                     <Route path="/" element={<h1>Home</h1>} />
+                    <Route path="/join/:code" element={<h1>Join</h1>} />
                 </Routes>
             </MemoryRouter>
         </Provider>
@@ -82,6 +83,16 @@ describe("RegisterPage", () => {
 
         expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
         expect(authApi.register).toHaveBeenCalledWith(VALID);
+    });
+
+    it("signs up and goes back to the page that sent the visitor to sign in", async () => {
+        const user = userEvent.setup();
+        vi.mocked(authApi.register).mockResolvedValue({ user: TEST_USER, accessToken: "token-1" });
+        renderPage({ from: { pathname: "/join/abc" } });
+
+        await fillAndSubmit(user);
+
+        expect(await screen.findByRole("heading", { name: "Join" })).toBeInTheDocument();
     });
 
     it("shows the server's error and stays on the page", async () => {

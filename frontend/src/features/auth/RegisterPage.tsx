@@ -3,12 +3,14 @@ import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { registerSchema, type RegisterInput } from "@billbook/shared/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { register as registerUser } from "./authSlice"; 
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
-export function RegisterPage() {
+export default function RegisterPage() {
     const dispatch = useAppDispatch();
     const { isLoading, error } = useAppSelector((state) => state.auth);
     const navigate = useNavigate();
+    const location = useLocation();
+    const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/";
 
     const { register, handleSubmit, reset, formState: { errors } } = 
         useForm<RegisterInput>({ resolver: zodResolver(registerSchema) });
@@ -17,7 +19,7 @@ export function RegisterPage() {
         const result = await dispatch(registerUser(registerInput))
         if (registerUser.fulfilled.match(result)) {
             reset();
-            void navigate("/", { replace: true });
+            void navigate(from, { replace: true });
         }
         return null;
     });

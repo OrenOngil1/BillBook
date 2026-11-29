@@ -13,7 +13,7 @@ const shareSchema = z.object({
 });
 
 export const createGroupSchema = z.object({
-    name: z.string().min(1, "A group must have a name"),
+    name: z.string().min(1, "A group must have a name").max(100, "Name too long"),
 });
 
 export const createExpenseSchema = z.object({

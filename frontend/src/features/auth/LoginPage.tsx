@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { login } from "./authSlice"; 
 import { useLocation, useNavigate } from "react-router";
 
-export function LoginPage() {
+export default function LoginPage() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const location = useLocation();

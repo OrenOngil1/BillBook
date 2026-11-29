@@ -12,7 +12,7 @@ import { TEST_USER } from "./store";
 const PASSWORD = "correct horse battery";
 const LEDGER: GroupLedger = {
     group: {
-        id: 7, name: "Trip", createdAt: "2026-01-01T00:00:00.000Z",
+        id: 7, name: "Trip", createdAt: "2026-01-01T00:00:00.000Z", inviteCode: "00000000-0000-4000-8000-000000000007",
         members: [TEST_USER], expenses: [], settlements: [],
     },
     balances: [],

@@ -7,6 +7,7 @@ import healthRouter from './routes/healthRoutes.js';
 import groupsRouter from './routes/groupsRoutes.js';
 import authRouter from './routes/authRoutes.js';
 import usersRouter from './routes/usersRoutes.js';
+import invitesRouter from './routes/invitesRoutes.js'
 import { pinoHttp } from 'pino-http';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter, authLimiter } from './middleware/rateLimiter.js';
@@ -29,5 +30,6 @@ app.use(express.json({ limit: "10kb" }));
 app.use('/api/auth', authRouter);
 app.use('/api/groups', groupsRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/invites', invitesRouter);
 
 app.use(errorHandler);

@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
-import { bearer } from "./auth.js";
-import { cleandb, createUser, createGroup, createExpense, type ShareInput } from "../prisma/factories.js";
+import { createAuthedUser, type AuthedUser } from "./auth.js";
+import { cleandb, createGroup, createExpense, type ShareInput } from "../prisma/factories.js";
 
 const ROUTE = "/api/groups";
 const SHARE_CENTS = 100_00;
@@ -19,24 +18,12 @@ afterAll(async () => {
     await prisma.$disconnect();
 });
 
-// The token is created up front so the request helpers below stay chainable (`.expect(...)`).
-async function createAuthedUser(username: string) {
-    const user = await createUser(username);
-    return { ...user, auth: await bearer(user.id) };
-}
-
-type AuthedUser = Awaited<ReturnType<typeof createAuthedUser>>;
-
 function getGroup(groupId: number, user: AuthedUser) {
     return request(app).get(`${ROUTE}/${groupId}`).set(user.auth);
 }
 
 function listGroups(user: AuthedUser) {
     return request(app).get(`${ROUTE}/`).set(user.auth);
-}
-
-function joinGroup(inviteCode: string, user: AuthedUser) {
-    return request(app).post(`${ROUTE}/join/${inviteCode}`).set(user.auth);
 }
 
 function postExpense(groupId: number, payer: AuthedUser, shares: ShareInput[]) {
@@ -93,45 +80,14 @@ describe("groups", () => {
 
         expect(await prisma.expense.count()).toBe(0);
     });
-});
 
-describe("joining by invite code", () => {
-    it("adds the user to the group, which they can then open", async () => {
-        const alice = await createAuthedUser("alice");
-        const bob = await createAuthedUser("bob");
-        const group = await createGroup("trip", [alice.id]);
-
-        await joinGroup(group.inviteCode, bob).expect(200);
-
-        const fetched = await getGroup(group.id, bob).expect(200);
-        expect(fetched.body.group.members.map((m: { id: number }) => m.id).sort()).toEqual([alice.id, bob.id].sort());
-    });
-
-    it("keeps a single membership when a member joins again", async () => {
-        const alice = await createAuthedUser("alice");
-        const group = await createGroup("trip", [alice.id]);
-
-        await joinGroup(group.inviteCode, alice).expect(200);
-
-        const fetched = await getGroup(group.id, alice).expect(200);
-        expect(fetched.body.group.members).toHaveLength(1);
-    });
-
-    // A malformed code is just another code that matches no group.
     it.each([
-        ["an unknown code", randomUUID()],
-        ["a code that isn't a UUID", "not-a-uuid"],
-    ])("returns 404 for %s", async (_, inviteCode) => {
-        const bob = await createAuthedUser("bob");
-
-        await joinGroup(inviteCode, bob).expect(404);
-    });
-
-    it("returns 401 without a token", async () => {
+        ["isn't a number", "abc"],
+        ["is beyond the INT range", "99999999999"],
+    ])("returns 400 when the group id %s", async (_, groupId) => {
         const alice = await createAuthedUser("alice");
-        const group = await createGroup("trip", [alice.id]);
 
-        await request(app).post(`${ROUTE}/join/${group.inviteCode}`).expect(401);
+        await request(app).get(`${ROUTE}/${groupId}`).set(alice.auth).expect(400);
     });
 });
 

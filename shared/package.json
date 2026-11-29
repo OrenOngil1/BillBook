@@ -6,7 +6,8 @@
   "exports": {
     "./auth": "./src/auth.ts",
     "./enums": "./src/enums.ts",
-    "./groups": "./src/groups.ts"
+    "./groups": "./src/groups.ts",
+    "./params": "./src/params.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

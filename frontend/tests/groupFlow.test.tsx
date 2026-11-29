@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Currency, type GroupLedger, type GroupSummary, type Settlement, type Stored } from "../src/types";
@@ -20,6 +20,7 @@ const SUMMARIES: GroupSummary[] = [{ group: GROUP, balances: [ALICE_OWES_BOB] }]
 const LEDGER: GroupLedger = {
     group: {
         ...GROUP,
+        inviteCode: "00000000-0000-4000-8000-000000000007",
         members: [ALICE, BOB],
         expenses: [{
             id: 1, createdAt: "2026-01-02T00:00:00.000Z", payerId: BOB.id, description: "Taxi",
@@ -37,6 +38,7 @@ function stubGroupBackend() {
     return stubBackend({
         "GET /groups": () => Response.json(SUMMARIES),
         [`GET /groups/${GROUP.id}`]: () => Response.json(ledger),
+        [`GET /invites/${LEDGER.group.inviteCode}`]: () => Response.json({ name: GROUP.name }),
         [`POST /groups/${GROUP.id}/settlements`]: (init) => {
             const settlement: Stored<Settlement> = {
                 id: 1,
@@ -67,6 +69,23 @@ afterEach(() => {
 });
 
 describe("group flow", () => {
+    // Shares the copied link with the app's router, so the link and the route can't drift apart.
+    it("copies an invite link that opens the group's join page", async () => {
+        // userEvent.setup() swaps in a clipboard jsdom lacks, so the copied text can be read back.
+        const user = userEvent.setup();
+        stubGroupBackend();
+        renderAppAt(`/groups/${GROUP.id}`);
+
+        await user.click(await screen.findByRole("button", { name: "Copy link" }));
+        const link = new URL(await navigator.clipboard.readText());
+        expect(link.origin).toBe(window.location.origin);
+
+        cleanup();
+        renderAppAt(link.pathname);
+
+        expect(await screen.findByRole("heading", { name: `Join ${GROUP.name}?` })).toBeInTheDocument();
+    });
+
     it("opens a group's page from the groups list", async () => {
         const user = userEvent.setup();
         stubGroupBackend();

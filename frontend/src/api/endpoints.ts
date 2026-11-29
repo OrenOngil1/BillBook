@@ -35,3 +35,9 @@ export const usersApi = {
 
     getAll: () => apiClient<User[]>("users")
 };
+
+export const invitesApi = {
+    getByCode: (code: string) => apiClient<{ name: string }>(`invites/${code}`),
+
+    join: (code: string) => apiClient<{ id: number }>(`invites/${code}`, { method: "POST" })
+}

@@ -11,3 +11,9 @@ docker-compose*.yml
 **/.gitignore
 **/.DS_Store
 **/npm-debug.log
+**/*.test.ts*
+**/tests/**
+**/.claude
+.github
+.mcp.json
+dbhub.toml
