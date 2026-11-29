@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Currency, type GroupLedger, type GroupSummary, type Settlement, type Stored } from "../src/types";
 import AppRouter from "../src/routes/AppRouter";
-import { TEST_API_URL as API_URL, TEST_USER_ID } from "./env";
+import { TEST_USER_ID } from "./env";
+import { stubBackend } from "./backend";
 import { createTestStore } from "./store";
 import { Provider } from "react-redux";
 import { setAccessToken } from "../src/api/accessToken";
@@ -30,36 +31,22 @@ const LEDGER: GroupLedger = {
     balances: [ALICE_OWES_BOB],
 };
 
-/** Fakes the backend at the fetch boundary, so apiClient and endpoints run for real. */
-function stubBackend() {
+/** One group whose ledger records settlements, so a reload shows what was posted. */
+function stubGroupBackend() {
     const ledger = structuredClone(LEDGER);
-
-    function respond(route: string, body: string): Response {
-        switch (route) {
-            case `GET ${API_URL}/groups`:
-                return Response.json(SUMMARIES);
-            case `GET ${API_URL}/groups/${GROUP.id}`:
-                return Response.json(ledger);
-            case `POST ${API_URL}/groups/${GROUP.id}/settlements`: {
-                const settlement: Stored<Settlement> = {
-                    id: 1,
-                    createdAt: "2026-01-03T00:00:00.000Z",
-                    ...(JSON.parse(body) as Settlement),
-                };
-                ledger.group.settlements.push(settlement);
-                return Response.json(settlement, { status: 201 });
-            }
-            default:
-                throw new Error(`Unexpected request: ${route}`);
-        }
-    }
-
-    // apiClient always passes the URL and the JSON body as strings.
-    // .then turns a throw from respond into a rejected fetch, like a network failure.
-    const fetchMock = vi.fn<typeof fetch>((input, init) =>
-        Promise.resolve().then(() => respond(`${init?.method ?? "GET"} ${input as string}`, init?.body as string)));
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
+    return stubBackend({
+        "GET /groups": () => Response.json(SUMMARIES),
+        [`GET /groups/${GROUP.id}`]: () => Response.json(ledger),
+        [`POST /groups/${GROUP.id}/settlements`]: (init) => {
+            const settlement: Stored<Settlement> = {
+                id: 1,
+                createdAt: "2026-01-03T00:00:00.000Z",
+                ...(JSON.parse(init.body as string) as Settlement),
+            };
+            ledger.group.settlements.push(settlement);
+            return Response.json(settlement, { status: 201 });
+        },
+    });
 }
 
 function renderAppAt(path: string) {
@@ -82,7 +69,7 @@ afterEach(() => {
 describe("group flow", () => {
     it("opens a group's page from the groups list", async () => {
         const user = userEvent.setup();
-        stubBackend();
+        stubGroupBackend();
         renderAppAt("/");
 
         await user.click(await screen.findByRole("link", { name: new RegExp(`^${GROUP.name}`) }));
@@ -92,7 +79,7 @@ describe("group flow", () => {
 
     it("records a settlement from the current user and shows it once the group reloads", async () => {
         const user = userEvent.setup();
-        const fetchMock = stubBackend();
+        const fetchMock = stubGroupBackend();
         setAccessToken("alice-token");
         renderAppAt(`/groups/${GROUP.id}`);
 
