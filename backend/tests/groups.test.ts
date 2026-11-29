@@ -101,7 +101,7 @@ describe("joining by invite code", () => {
         const bob = await createAuthedUser("bob");
         const group = await createGroup("trip", [alice.id]);
 
-        await joinGroup(group.inviteCode!, bob).expect(200);
+        await joinGroup(group.inviteCode, bob).expect(200);
 
         const fetched = await getGroup(group.id, bob).expect(200);
         expect(fetched.body.group.members.map((m: { id: number }) => m.id).sort()).toEqual([alice.id, bob.id].sort());
@@ -111,7 +111,7 @@ describe("joining by invite code", () => {
         const alice = await createAuthedUser("alice");
         const group = await createGroup("trip", [alice.id]);
 
-        await joinGroup(group.inviteCode!, alice).expect(200);
+        await joinGroup(group.inviteCode, alice).expect(200);
 
         const fetched = await getGroup(group.id, alice).expect(200);
         expect(fetched.body.group.members).toHaveLength(1);
