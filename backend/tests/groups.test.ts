@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
@@ -34,6 +35,10 @@ function listGroups(user: AuthedUser) {
     return request(app).get(`${ROUTE}/`).set(user.auth);
 }
 
+function joinGroup(inviteCode: string, user: AuthedUser) {
+    return request(app).post(`${ROUTE}/join/${inviteCode}`).set(user.auth);
+}
+
 function postExpense(groupId: number, payer: AuthedUser, shares: ShareInput[]) {
     const amountCents = shares.reduce((total, share) => total + share.amountCents, 0);
     return request(app)
@@ -55,43 +60,28 @@ function equalShares(...owerIds: number[]): ShareInput[] {
 }
 
 describe("groups", () => {
-    it("creates a group, then returns it with its members", async () => {
+    it("creates a group, then returns it with its creator", async () => {
         const alice = await createAuthedUser("alice");
-        const bob = await createAuthedUser("bob");
         const expectedMembers = expect.arrayContaining([
-            expect.objectContaining({ username: "alice" }),
-            expect.objectContaining({ username: "bob" }),
+            expect.objectContaining({ username: "alice" })
         ]);
 
         const created = await request(app)
             .post(`${ROUTE}/`)
             .set(alice.auth)
-            .send({ name: "group1", memberIds: [alice.id, bob.id] })
+            .send({ name: "group1", memberIds: [alice.id] })
             .expect(201);
 
         expect(created.body).toMatchObject({ id: expect.any(Number), name: "group1" });
-        expect(created.body.members).toHaveLength(2);
+        expect(created.body.members).toHaveLength(1);
         expect(created.body.members).toEqual(expectedMembers);
 
         const fetched = await getGroup(created.body.id, alice).expect(200);
 
         expect(fetched.body.group).toMatchObject({ id: created.body.id, name: "group1", expenses: [], settlements: [] });
-        expect(fetched.body.group.members).toHaveLength(2);
+        expect(fetched.body.group.members).toHaveLength(1);
         expect(fetched.body.group.members).toEqual(expectedMembers);
         expect(fetched.body.balances).toEqual([]);
-    });
-
-    it("returns 404 and creates nothing when a member id doesn't exist", async () => {
-        const alice = await createAuthedUser("alice");
-        const missingUserId = alice.id + 1000;
-
-        await request(app)
-            .post(`${ROUTE}/`)
-            .set(alice.auth)
-            .send({ name: "group1", memberIds: [alice.id, missingUserId] })
-            .expect(404);
-
-        expect(await prisma.group.count()).toBe(0);
     });
 
     it("returns 404 to a user who isn't a member", async () => {
@@ -102,6 +92,46 @@ describe("groups", () => {
         await postExpense(group.id, dave, equalShares(dave.id, alice.id)).expect(404);
 
         expect(await prisma.expense.count()).toBe(0);
+    });
+});
+
+describe("joining by invite code", () => {
+    it("adds the user to the group, which they can then open", async () => {
+        const alice = await createAuthedUser("alice");
+        const bob = await createAuthedUser("bob");
+        const group = await createGroup("trip", [alice.id]);
+
+        await joinGroup(group.inviteCode!, bob).expect(200);
+
+        const fetched = await getGroup(group.id, bob).expect(200);
+        expect(fetched.body.group.members.map((m: { id: number }) => m.id).sort()).toEqual([alice.id, bob.id].sort());
+    });
+
+    it("keeps a single membership when a member joins again", async () => {
+        const alice = await createAuthedUser("alice");
+        const group = await createGroup("trip", [alice.id]);
+
+        await joinGroup(group.inviteCode!, alice).expect(200);
+
+        const fetched = await getGroup(group.id, alice).expect(200);
+        expect(fetched.body.group.members).toHaveLength(1);
+    });
+
+    // A malformed code is just another code that matches no group.
+    it.each([
+        ["an unknown code", randomUUID()],
+        ["a code that isn't a UUID", "not-a-uuid"],
+    ])("returns 404 for %s", async (_, inviteCode) => {
+        const bob = await createAuthedUser("bob");
+
+        await joinGroup(inviteCode, bob).expect(404);
+    });
+
+    it("returns 401 without a token", async () => {
+        const alice = await createAuthedUser("alice");
+        const group = await createGroup("trip", [alice.id]);
+
+        await request(app).post(`${ROUTE}/join/${group.inviteCode}`).expect(401);
     });
 });
 

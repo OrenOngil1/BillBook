@@ -8,6 +8,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { createExpenseSchema, createGroupSchema, createSettlementSchema } from '@billbook/shared/groups';
 import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from '@billbook/shared/groups';
 import { validate } from '../middleware/validate.js';
+import z from 'zod';
 
 const router = Router();
 
@@ -96,14 +97,14 @@ router.get("/:id", authenticate, async (req: Request, res: Response) => {
 
 router.post("/", authenticate, validate(createGroupSchema), async (req: Request, res: Response) => {
     const { id: userId } = req.user!
-    const { name, memberIds } = req.body as CreateGroupInput;
+    const { name } = req.body as CreateGroupInput;
 
     const group = await prisma.group.create({
         omit: { updatedAt: true },
         data: {
             name,
             members: {
-                connect: [...memberIds.map((id: number) => ({ id })), { id: userId }],
+                connect: [{ id: userId }],
             }
         },
         include: {
@@ -170,6 +171,25 @@ router.post("/:id/settlements", authenticate, validate(createSettlementSchema), 
     });
 
     res.status(201).json(result);
+});
+
+router.post("/join/:inviteCode", authenticate, async (req: Request, res: Response) => {
+    const userId = req.user!.id;
+    const inviteCode = z.uuid().safeParse(req.params.inviteCode).data;
+
+    if (!inviteCode) {
+        res.status(404).json({ error: "Group not found" });
+        return;
+    }
+
+    const group = await prisma.group.update({
+        where: { inviteCode },
+        data: {
+            members: { connect: { id: userId } }
+        }
+    });
+
+    return res.json(group);
 });
 
 export default router;

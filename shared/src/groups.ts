@@ -14,7 +14,6 @@ const shareSchema = z.object({
 
 export const createGroupSchema = z.object({
     name: z.string().min(1, "A group must have a name"),
-    memberIds: z.array(z.int())
 });
 
 export const createExpenseSchema = z.object({
