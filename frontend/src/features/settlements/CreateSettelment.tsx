@@ -1,83 +1,60 @@
-import type { SubmitEvent } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { groupsApi } from "../../api/endpoints";
-import { CURRENCIES, isCurrency, type Settlement } from "../../types";
+import { CURRENCIES, type ActiveUser, type Member } from "../../types";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { createSettlementSchema, type CreateSettlementInput } from "@billbook/shared/groups";
+import { toCents } from "../../utils/money";
 
 type CreateSettlementProps = Readonly<{
     groupId: number;
-    members: { id: number, username: string }[];
+    members: ActiveUser<Member>[];
 }>;
-
-/** Reads the settlement form's fields, throwing if any is missing or invalid. */
-export function parseSettlementForm(formData: FormData): Omit<Settlement, "userFromId"> {
-    const userTo = formData.get('user to');
-    if (typeof userTo !== "string") {
-        throw new Error("No user to settle with");
-    }
-    const userToId = Number(userTo);
-    if (!Number.isSafeInteger(userToId) || userToId <= 0) {
-        throw new Error(`Invalid user to settle with ${userTo}`);
-    }
-
-    const amount = formData.get('amount');
-    if (typeof amount !== "string") {
-        throw new Error("no amount to settle");
-    }
-    const amountCents = Math.round(Number(amount) * 100);
-    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
-        throw new Error(`Invalid amount ${amount}`);
-    }
-
-    const currency = formData.get('currency');
-    if (typeof currency !== "string") {
-        throw new Error("No currency provided");
-    }
-    if(!isCurrency(currency)) {
-        throw new Error(`Unsupprted currency ${currency}`);
-    }
-
-    return { userToId, amountCents, currency };
-}
 
 export default function CreateSettlement({ groupId,  members }: CreateSettlementProps) {
     const queryClient = useQueryClient();
     const { mutate, error, isPending } = useMutation({
-        mutationFn: (formData: FormData) => groupsApi.createSettlement(groupId, parseSettlementForm(formData)),
+        mutationFn: (settlement: CreateSettlementInput) => 
+            groupsApi.createSettlement(groupId, settlement),
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: ["group", groupId] })
     });
+    const { register, handleSubmit, reset, formState: { errors } } =
+        useForm<CreateSettlementInput>({ resolver: zodResolver(createSettlementSchema) });
 
-    // onSubmit, so the form is reset only after a success.
-    function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        mutate(new FormData(form), { onSuccess: () => form.reset() });
-    }
+    const onSubmit = handleSubmit((settlement) => mutate(settlement, { onSuccess: () => reset() }));
 
-    return <form aria-label="Create settlement" onSubmit={handleSubmit}>
+    return <form aria-label="Create settlement" noValidate onSubmit={(event) => void onSubmit(event)}>
         {error && <p role="alert">{error.message}</p>}
         <label>
             Settle with:
-            <select name="user to" required>
-                {members.map(({ id, username }) => 
+            <select
+                {...register("userToId", { valueAsNumber: true })}
+                aria-invalid={!!errors.userToId}
+                aria-describedby="settlement-user-error"
+            >
+                {members.map(({ id, username }) =>
                     <option key={id} value={id}>{username}</option>)}
             </select>
         </label>
+        {errors.userToId && <p id="settlement-user-error">{errors.userToId.message}</p>}
         <label>
             for:
-            <input 
+            <input
                 type="number"
-                name="amount"
                 inputMode="decimal"
                 min={0.01}
                 step={0.01}
-                required
+                {...register("amountCents", { setValueAs: toCents })}
+                aria-invalid={!!errors.amountCents}
+                aria-describedby="settlement-amount-error"
             />
         </label>
+        {errors.amountCents && <p id="settlement-amount-error">{errors.amountCents.message}</p>}
         <label>
             in:
-            <select name="currency" required>
-                {CURRENCIES.map((currency) => 
+            <select {...register("currency")}>
+                {CURRENCIES.map((currency) =>
                     <option key={currency} value={currency}>{currency}</option>)}
             </select>
         </label>

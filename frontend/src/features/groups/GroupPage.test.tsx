@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { groupsApi } from "../../api/endpoints";
 import { Currency, type GroupLedger } from "../../types";
 import { TEST_USER_ID } from "../../../tests/env";
+import { createTestStore } from "../../../tests/store";
+import { Provider } from "react-redux";
 import GroupPage from "./GroupPage";
 
 vi.mock(import("../../api/endpoints"));
@@ -45,9 +47,9 @@ const LEDGER: GroupLedger = {
 };
 
 const ACTIVITY_OLDEST_FIRST = [
-    "Bob paid 3.50 USD for Taxi",
-    "Bob has settled with Alice for 5.00 USD",
-    "Alice paid 12.00 USD for Dinner",
+    "Bob paid $3.50 for Taxi",
+    "Bob has settled with Alice for $5.00",
+    "Alice paid $12.00 for Dinner",
 ];
 
 function renderPage() {
@@ -55,13 +57,15 @@ function renderPage() {
         defaultOptions: { queries: { retry: false } },
     });
     return render(
-        <QueryClientProvider client={queryClient}>
-            <MemoryRouter initialEntries={[`/groups/${GROUP_ID}`]}>
-                <Routes>
-                    <Route path="/groups/:id" element={<GroupPage />} />
-                </Routes>
-            </MemoryRouter>
-        </QueryClientProvider>
+        <Provider store={createTestStore()}>
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={[`/groups/${GROUP_ID}`]}>
+                    <Routes>
+                        <Route path="/groups/:id" element={<GroupPage />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        </Provider>
     );
 }
 
@@ -131,7 +135,7 @@ describe("GroupPage", () => {
             const balanceItems = within(getBalanceList()).getAllByRole("listitem");
             expect(balanceItems.map((item) => item.textContent)).toEqual(["You are owed $2.00 by Alice"]);
             expect(within(getActivityList()).getByRole("listitem"))
-                .toHaveTextContent("Deleted User has settled with Alice for 5.00 USD");
+                .toHaveTextContent("Deleted User has settled with Alice for $5.00");
         });
 
         it("hides the settlement form when they are the only one with a balance", async () => {

@@ -8,7 +8,7 @@ import { clearRefreshToken, setRefreshToken } from "../utils/cookies.js";
 import createHttpError from "http-errors";
 import { daysFrom } from "../utils/time.js";
 import { validate } from "../middleware/validate.js";
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "../schemas/auth.js";
+import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "@billbook/shared/auth";
 
 const DUMMY_PASSWORD_HASH = await hashPassword(randomUUID());
 
@@ -87,7 +87,7 @@ router.post("/refresh", async (req: Request, res: Response) => {
     }
     const hashedOldToken = hashToken(oldToken);
 
-    const { refreshToken, ...session } = await prisma.$transaction(async (tx) => {        
+    const { refreshToken, accessToken } = await prisma.$transaction(async (tx) => {        
         const stored = await tx.refreshToken.findUnique({ 
             where: { 
                 token: hashedOldToken, 
@@ -121,11 +121,11 @@ router.post("/refresh", async (req: Request, res: Response) => {
             },
         });
 
-        return { user: stored.user, accessToken, refreshToken };
+        return { accessToken, refreshToken };
     });
 
     setRefreshToken(res, refreshToken);
-    res.status(200).json(session);
+    res.status(200).json({ accessToken });
 });
 
 

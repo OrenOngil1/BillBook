@@ -1,16 +1,25 @@
 import { prisma } from "../src/db.js";
-import type { Currency } from "../src/generated/prisma/enums.js";
+import type { Currency, Role } from "../src/generated/prisma/enums.js";
+import { hashPassword } from "../src/utils/hashing.js";
 
 export type ShareInput = { owerId: number; amountCents: number };
 
 export async function cleandb() {
-    // TRUNCATE rather than deleteMany so ids restart at 1: a re-seeded alice stays user 1 (VITE_DEV_USER_ID).
+    // TRUNCATE rather than deleteMany so ids restart at 1, keeping seeded and test ids predictable.
     // CASCADE empties every table that references these two: expenses, shares, settlements, memberships.
     await prisma.$executeRaw`TRUNCATE TABLE "User", "Group" RESTART IDENTITY CASCADE`;
 }
 
-export function createUser(username: string) {
-    return prisma.user.create({ data: { username, email: `${username}@example.com` } });
+// Without a password the user can't sign in; tests skip it because argon2 is deliberately slow.
+export async function createUser(username: string, { password, role }: { password?: string; role?: Role } = {}) {
+    return prisma.user.create({
+        data: {
+            username,
+            email: `${username}@example.com`,
+            password: password && await hashPassword(password),
+            role,
+        },
+    });
 }
 
 export function createGroup(name: string, memberIds: number[]) {

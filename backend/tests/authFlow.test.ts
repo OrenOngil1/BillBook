@@ -55,6 +55,8 @@ describe("session lifecycle", () => {
         const refreshed = await refresh(first).expect(200);
         const second = refreshCookieOf(refreshed)!;
         expect(second).not.toBe(first);
+        // The client already has the user; a refresh hands back only the new access token.
+        expect(refreshed.body).toEqual({ accessToken: expect.any(String) });
 
         // The access token from a refresh is accepted by the protected routes.
         await request(app)

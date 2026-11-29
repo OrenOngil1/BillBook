@@ -5,8 +5,8 @@ import { assertGroupMembers } from '../domain/groups.js';
 import { calculateBalance } from '../domain/balances.js';
 import { assertValidSplit } from '../domain/expenses.js';
 import { authenticate } from '../middleware/authenticate.js';
-import { createExpenseSchema, createGroupSchema, createSettlementSchema } from '../schemas/groups.js';
-import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from '../schemas/groups.js';
+import { createExpenseSchema, createGroupSchema, createSettlementSchema } from '@billbook/shared/groups';
+import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from '@billbook/shared/groups';
 import { validate } from '../middleware/validate.js';
 
 const router = Router();
@@ -122,7 +122,7 @@ router.post("/:id/expenses", authenticate, validate(createExpenseSchema), async 
     const { expense, shares } = req.body as CreateExpenseInput;
     const { description, amountCents, currency } = expense;
 
-    assertValidSplit({ ...expense, payerId }, shares);
+    assertValidSplit(expense, shares);
     await assertGroupMembers(
         groupId,
         payerId,
@@ -137,7 +137,7 @@ router.post("/:id/expenses", authenticate, validate(createExpenseSchema), async 
             currency,
             payer: { connect: { id: payerId } },
             group: { connect: { id: groupId } },
-            shares: { create: shares }
+            shares: { create: shares.filter(shr => shr.amountCents > 0) }
         },
         include: {
             shares: true

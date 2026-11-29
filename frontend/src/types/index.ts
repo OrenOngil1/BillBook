@@ -1,37 +1,23 @@
-export const Currency = {
-  USD: "USD",
-  EUR: "EUR",
-  ILS: "ILS"
-} as const
-export type Currency = (typeof Currency)[keyof typeof Currency];
-export const CURRENCIES = Object.values(Currency) as readonly string[];
-export const isCurrency = (x: unknown): x is Currency => 
-    typeof x === "string" && CURRENCIES.includes(x);
+import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from "@billbook/shared/groups";
+import { Currency, type Role } from "@billbook/shared/enums";
 
-export type Expense = {
-    payerId: number;
-    description: string; 
-    amountCents: number; 
-    currency: Currency;
-};
+export { Currency };
+export const CURRENCIES = Object.values(Currency);
 
-export type Share = {
-    amountCents: number;
-    owerId: number;
-};
+// What the client sends comes from the shared schemas; these add what the server fills in.
+export type Expense = CreateExpenseInput["expense"] & { payerId: number };
+export type Share = CreateExpenseInput["shares"][number];
+export type Settlement = CreateSettlementInput & { userFromId: number };
 
-export type Settlement = {
-    amountCents: number;
-    currency: Currency;
-    userToId: number;
-    userFromId: number;  
-};
-
+// JSON has no dates: timestamps arrive as ISO strings.
 export type Stored<T> = T & { id: number; createdAt: string };
 
-export type Member = { id: number; username: string | null };
+// email and username are null once a user is soft-deleted.
+export type User = Stored<{ username: string | null; email: string | null; role: Role; updatedAt: string }>;
 
-export type Group = Stored<{ name: string }>;
+export type Member = Pick<User, "id" | "username">;
+
+export type Group = Stored<Pick<CreateGroupInput, "name">>;
 
 export type GroupDetails = Group & {
     members: Member[];
@@ -67,3 +53,8 @@ export type GroupLedger = {
     group: GroupDetails,
     balances: Balance[]
 };
+
+export type Session = {
+    user: User;
+    accessToken: string;
+}

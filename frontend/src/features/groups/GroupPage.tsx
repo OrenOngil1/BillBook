@@ -1,11 +1,12 @@
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { groupsApi } from "../../api/endpoints";
-import { DEV_USER_ID } from "../../api/client";
 import { DELETED_USER, isActiveUser } from "../../types";
 import BalanceEntries from "../../components/BalanceEntries";
 import CreateSettlement from "../settlements/CreateSettelment";
 import CreateExpense from "../expenses/CreateExpense";
+import { useAppSelector } from "../../store/hooks";
+import { formatCents } from "../../utils/money";
 
 type GroupFullDetailsProps = Readonly<{
     id: number
@@ -22,6 +23,8 @@ export default function GroupPage() {
 }
 
 function GroupFullDetalis({ id }: GroupFullDetailsProps) {
+    const userId = useAppSelector((state) => state.auth.user!.id);
+
     const { isPending, error, data } = useQuery({
         queryKey: ["group", id],
         queryFn: () => groupsApi.getById(id)
@@ -42,18 +45,18 @@ function GroupFullDetalis({ id }: GroupFullDetailsProps) {
     const usernameById = new Map(members.map(({ id, username }) => [id, username]));
     const nameOf = (userId: number) => usernameById.get(userId) ?? DELETED_USER;
 
-    const otherMembers = members.filter(({ id }) => id !== Number(DEV_USER_ID));
+    const otherMembers = members.filter(({ id }) => id !== userId);
 
     const activities = [
         ...expenses.map(({ id, createdAt, payerId, amountCents, currency, description }) => ({
             key: `expense-${id}`,
             createdAt,
-            text: `${nameOf(payerId)} paid ${(amountCents / 100).toFixed(2)} ${currency} for ${description}`,
+            text: `${nameOf(payerId)} paid ${formatCents(amountCents, currency)} for ${description}`,
         })),
         ...settlements.map(({ id, createdAt, userFromId, userToId, amountCents, currency }) => ({
             key: `settlement-${id}`,
             createdAt,
-            text: `${nameOf(userFromId)} has settled with ${nameOf(userToId)} for ${(amountCents / 100).toFixed(2)} ${currency}`,
+            text: `${nameOf(userFromId)} has settled with ${nameOf(userToId)} for ${formatCents(amountCents, currency)}`,
         })),
     ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 

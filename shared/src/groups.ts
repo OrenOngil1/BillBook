@@ -1,5 +1,5 @@
 import z from "zod";
-import { Currency } from "../generated/prisma/enums.js";
+import { Currency } from "@billbook/shared/enums";
 
 const expenseSchema = z.object({
     description: z.string().min(1, "Describe what you paid for"),
@@ -9,12 +9,12 @@ const expenseSchema = z.object({
 
 const shareSchema = z.object({
     owerId: z.int(),
-    amountCents: z.int().positive("User must pay some amount")
+    amountCents: z.int().min(0, "Users can't pay a negative amount")
 });
 
 export const createGroupSchema = z.object({
     name: z.string().min(1, "A group must have a name"),
-    memberIds: z.array(z.number())
+    memberIds: z.array(z.int())
 });
 
 export const createExpenseSchema = z.object({

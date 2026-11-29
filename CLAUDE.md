@@ -12,6 +12,7 @@ BillBook is an expense-splitting app (groups, expenses split into shares, settle
 ## Common Commands
 
 ```bash
+npm install                             # from repo root: installs all workspaces
 cd backend && npm run dev               # start backend
 cd frontend && npm run dev              # start frontend
 cd backend && npx prisma migrate dev    # run migrations
@@ -27,7 +28,10 @@ Integration tests: *.test.ts in a seperate tests/ folder
 
 ## Architecture
 
-- Monorepo: backend/ (Node.js) + frontend/ (React app)
+- Monorepo (npm workspaces): backend/ (Node.js) + frontend/ (React app) + shared/ (zod request schemas, enums mirrored from Prisma). One lockfile at the root.
+- `@billbook/shared` ships TypeScript source, no build step: Vite compiles it for the frontend, Node 26 strips types at runtime for the backend. Inside shared, import siblings via the package name (`@billbook/shared/enums`), not relative `.ts` paths.
+- The API contract (shared) owns the enums the API exposes (`Currency`, `Role`); `backend/src/enums.test.ts` fails if they drift from Prisma.
+- Docker builds use the repo root as context (`docker build -f backend/Dockerfile .`).
 - Docker multi-stage builds
 
 ## Code Conventions

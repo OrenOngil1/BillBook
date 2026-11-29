@@ -6,37 +6,26 @@ import { groupsApi } from "../../api/endpoints";
 import { Currency } from "../../types";
 import { ApiError } from "../../api/errors";
 import { TEST_USER_ID } from "../../../tests/env";
-import CreateExpense, { parseExpenseForm } from "./CreateExpense";
+import { createTestStore } from "../../../tests/store";
+import { Provider } from "react-redux";
+import CreateExpense from "./CreateExpense";
 
 vi.mock(import("../../api/endpoints"));
 
 const GROUP_ID = 1;
 // Everyone except the current user, who pays: GroupPage passes members this way.
 const MEMBERS = [{ id: 2, username: "Bob" }, { id: 3, username: "Charlie" }];
-const VALID_FIELDS: Record<string, string> = {
-    desc: "Dinner",
-    amount: "30.5",
-    currency: Currency.ILS,
-    "share-2": "10.25",
-    "share-3": "20.25",
-};
-
-function formWith(fields: Record<string, string | undefined>) {
-    const formData = new FormData();
-    for (const [name, value] of Object.entries(fields)) {
-        if (value !== undefined) formData.set(name, value);
-    }
-    return formData;
-}
 
 function renderWithContext() {
     const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } }
     });
     render(
-        <QueryClientProvider client={queryClient}>
-            <CreateExpense groupId={GROUP_ID} members={MEMBERS} />
-        </QueryClientProvider>
+        <Provider store={createTestStore()}>
+            <QueryClientProvider client={queryClient}>
+                <CreateExpense groupId={GROUP_ID} members={MEMBERS} />
+            </QueryClientProvider>
+        </Provider>
     );
     return { queryClient };
 }
@@ -68,43 +57,6 @@ async function fillAndSubmit(user: UserEvent, share = "10") {
 
 beforeEach(() => {
     vi.resetAllMocks();
-});
-
-describe("parseExpenseForm", () => {
-    it("parses valid fields, converting amounts to whole cents and keying shares by user id", () => {
-        expect(parseExpenseForm(formWith(VALID_FIELDS))).toEqual({
-            expense: {
-                description: "Dinner",
-                amountCents: 3050,
-                currency: Currency.ILS,
-            },
-            shares: [
-                { owerId: 2, amountCents: 1025 },
-                { owerId: 3, amountCents: 2025 },
-            ],
-        });
-    });
-
-    it.each([
-        ["no description", { desc: undefined }],
-        ["an empty description", { desc: "" }],
-        ["no amount", { amount: undefined }],
-        ["an empty amount", { amount: "" }],
-        ["a non-numeric amount", { amount: "abc" }],
-        ["a zero amount", { amount: "0" }],
-        ["a negative amount", { amount: "-1" }],
-        ["an amount that rounds to zero cents", { amount: "0.004" }],
-        ["no currency", { currency: undefined }],
-        ["an unsupported currency", { currency: "GBP" }],
-        ["an empty share", { "share-2": "" }],
-        ["a non-numeric share", { "share-2": "abc" }],
-        ["a zero share", { "share-2": "0" }],
-        ["a negative share", { "share-2": "-1" }],
-        ["a share with no user id", { "share-": "10" }],
-        ["a share with a non-numeric user id", { "share-abc": "10" }],
-    ])("rejects %s", (_, overrides) => {
-        expect(() => parseExpenseForm(formWith({ ...VALID_FIELDS, ...overrides }))).toThrow();
-    });
 });
 
 describe("create expense form", () => {
@@ -139,6 +91,85 @@ describe("create expense form", () => {
                 ],
             });
         });
+    });
+
+    it("converts decimal amounts to whole cents, keying shares by user id", async () => {
+        const user = userEvent.setup();
+        renderWithContext();
+        const { description, amount, shares, submit } = getFields();
+
+        await user.type(description, "Dinner");
+        await user.type(amount, "30.5");
+        await user.type(shares[0], "10.25");
+        await user.type(shares[1], "10.25");
+        await user.click(submit);
+
+        await waitFor(() => {
+            expect(groupsApi.createExpense).toHaveBeenCalledWith(GROUP_ID, {
+                expense: { description: "Dinner", amountCents: 3050, currency: Currency.USD },
+                shares: [
+                    { owerId: 2, amountCents: 1025 },
+                    { owerId: 3, amountCents: 1025 },
+                    { owerId: TEST_USER_ID, amountCents: 1000 },
+                ],
+            });
+        });
+    });
+
+    it("treats a member's empty share as owing nothing", async () => {
+        const user = userEvent.setup();
+        renderWithContext();
+        const { description, amount, shares, submit } = getFields();
+
+        await user.type(description, "Dinner");
+        await user.type(amount, "30");
+        await user.type(shares[1], "10");
+        await user.click(submit);
+
+        await waitFor(() => {
+            expect(groupsApi.createExpense).toHaveBeenCalledWith(GROUP_ID, {
+                expense: { description: "Dinner", amountCents: 3000, currency: Currency.USD },
+                shares: [
+                    { owerId: 2, amountCents: 0 },
+                    { owerId: 3, amountCents: 1000 },
+                    { owerId: TEST_USER_ID, amountCents: 2000 },
+                ],
+            });
+        });
+    });
+
+    it.each([
+        ["an empty description", "description", ""],
+        ["an empty amount", "amount", ""],
+        ["a zero amount", "amount", "0"],
+        ["a negative amount", "amount", "-1"],
+        ["an amount that rounds to zero cents", "amount", "0.004"],
+        ["a negative share", "share", "-1"],
+    ] as const)("rejects %s without sending a request", async (_, field, value) => {
+        const user = userEvent.setup();
+        renderWithContext();
+        const fields = getFields();
+        const valid = { description: "Dinner", amount: "30", share: "10" };
+        const typed = { ...valid, [field]: value };
+
+        for (const [input, text] of [
+            [fields.description, typed.description],
+            [fields.amount, typed.amount],
+            [fields.shares[0], typed.share],
+            [fields.shares[1], valid.share],
+        ] as const) {
+            if (text) {
+                await user.type(input, text);
+            }
+        }
+        await user.click(fields.submit);
+
+        const invalid = { description: fields.description, amount: fields.amount, share: fields.shares[0] }[field];
+        await waitFor(() => {
+            expect(invalid).toHaveAttribute("aria-invalid", "true");
+        });
+        expect(invalid).toHaveAccessibleDescription(/.+/);
+        expect(groupsApi.createExpense).not.toHaveBeenCalled();
     });
 
     it("refuses shares that add up to more than the amount, without sending anything", async () => {

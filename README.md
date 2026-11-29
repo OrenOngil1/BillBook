@@ -6,8 +6,9 @@ BillBook tracks groups of people, the expenses they share, and the settlements
 they pay each other. For each group it shows your balance with every other
 member: who owes you, and whom you owe.
 
-The repository is a monorepo with two npm packages, `backend/` and `frontend/`,
-which is why their package names don't match the project name.
+The repository is a monorepo of three npm workspaces: `backend/` (the API),
+`frontend/` (the app), and `shared/` (the request schemas and enums both use).
+Dependencies install once, from the root, into a single lockfile.
 
 ## Table of Contents
 
@@ -22,8 +23,8 @@ which is why their package names don't match the project name.
 ## Background
 
 BillBook is a personal learning project. I'm using it to go deeper into the
-React and Node stack than tutorials go: past the happy path, into the parts a
-real app can't skip. The domain is simple on purpose, so the interesting work is
+React and Node stack. 
+The domain is simple on purpose, so the interesting work is
 in getting the details right.
 
 The domain rules:
@@ -31,7 +32,8 @@ The domain rules:
 - **Money is exact.** Amounts are stored as integer cents, never floats.
 - **Currencies don't mix.** Balances are kept per currency and never converted.
 - **Splits must add up.** Every expense is divided into shares that sum exactly to
-  its total, and the payer always holds a share of their own expense.
+  its total. The payer doesn't need a share of their own, so they can pay for
+  others alone, and shares of zero aren't stored.
   Overpaying a settlement is allowed; the balance simply flips.
 - **Removing a user doesn't break history.** Users are soft-deleted: their personal
   details are erased, but past expenses still add up.
@@ -42,19 +44,22 @@ The engineering around them:
   replaced on every use. The refresh token lives in an httpOnly cookie, and the
   database stores only its SHA-256 hash. Passwords are hashed with argon2id.
 - **Validation.** Request bodies are checked against zod schemas before they
-  reach a handler, and the environment is checked at startup.
+  reach a handler. The app's forms check the same schemas, from `shared/`, so
+  the two can't disagree on what's valid. The environment is checked at startup.
 - **Defensive defaults.** Security headers, rate limiting, and an error handler
   that maps validation and database errors to HTTP statuses without leaking
   internal details.
 - **Observability.** Structured JSON logs, each tagged with the request it came
   from, and health and readiness endpoints.
-- **Tests at two levels.** Unit tests with a mocked database client, and
-  integration tests against a real PostgreSQL database. CI runs them on every
-  push and pull request to `main`.
+- **Tests at two levels.** On the backend, unit tests with a mocked database
+  client, and integration tests against a real PostgreSQL database. On the
+  frontend, component tests, and flows that run the real API client against a
+  faked `fetch`. CI runs them on every push and pull request to `main`.
 
 The stack is Express 5, Prisma 7 and PostgreSQL 18 on the backend, and React 19,
-React Router and TanStack Query on the frontend, all in TypeScript. Logging is
-pino, validation is zod, and tokens are signed with jose.
+React Router, TanStack Query and Redux Toolkit on the frontend, all in
+TypeScript. Logging is pino, validation is zod, forms use react-hook-form, and
+tokens are signed with jose.
 
 ## Install
 
@@ -77,11 +82,16 @@ docker run -d --name billbook-db \
 
 Later, `docker start billbook-db` brings it back up.
 
+Install the dependencies of all three workspaces, from the repository root:
+
+```bash
+npm install
+```
+
 Set up the backend. The example config already points at this database:
 
 ```bash
 cd backend
-npm install
 cp .env.example .env
 ```
 
@@ -101,22 +111,11 @@ npx prisma migrate dev
 npx prisma db seed
 ```
 
-Set up the frontend:
-
-```bash
-cd ../frontend
-npm install
-```
-
 Create `frontend/.env`:
 
 ```
 VITE_API_URL=http://localhost:3000/api
-VITE_DEV_USER_ID=1
 ```
-
-`VITE_DEV_USER_ID` is left over from before the API had logins (see
-[Known limitations](#known-limitations)).
 
 ## Usage
 
@@ -127,9 +126,13 @@ cd backend && npm run dev     # API on http://localhost:3000
 cd frontend && npm run dev    # app on http://localhost:5173
 ```
 
-The frontend doesn't log in yet (see [Known limitations](#known-limitations)),
-so for now the API is the way in. Register a user, keeping the refresh cookie in
-`cookies.txt`:
+Open <http://localhost:5173> and sign up, or sign in as one of the sample users
+from the seed script: `alice`, `bob`, `carol` or `dave`, each at
+`<name>@example.com` with the password `password123`. Alice is an admin.
+
+### Using the API directly
+
+Register a user, keeping the refresh cookie in `cookies.txt`:
 
 ```bash
 curl -c cookies.txt -X POST http://localhost:3000/api/auth/register \
@@ -183,17 +186,12 @@ build locally. A real deployment sets its own secret through the environment.
 
 ## Known limitations
 
-- **The frontend predates logins.** It still names its user in an `X-User-Id`
-  header taken from `VITE_DEV_USER_ID`. The API no longer accepts that header, so
-  every request the frontend makes gets a 401. It needs a login page and token
-  handling.
-- **Seeded users can't log in.** The seed script creates users without passwords.
-  Register a new user instead.
-- **Logging out doesn't end the access token.** Logout deletes the refresh token,
+- **Signing out doesn't end the access token.** Signing out deletes the refresh token,
   but an access token that was already issued keeps working until it expires, up
   to 15 minutes later.
 - **Admins can only be made in the database.** Users with the `ADMIN` role can see
-  every group, but nothing in the API assigns that role.
+  every group and list every user, but nothing in the API assigns that role (the
+  seed script makes Alice one), and the app has no admin pages.
 - **No user management beyond registering.** Users can't be edited or deleted
   through the API. Groups can be created through the API, but not from the app.
 - **Rate limits live in memory.** Counts are kept per server process and reset when
@@ -210,7 +208,7 @@ All routes live under `/api`. Amounts are integer cents, and `currency` is one o
 | ------ | ----- | ---- | ------- |
 | `POST` | `/auth/register` | `{ email, username, password }` | `201` with `{ user, accessToken }`, and sets the refresh cookie |
 | `POST` | `/auth/login` | `{ email, password }` | `200` with `{ user, accessToken }`, sets the refresh cookie, and ends your other sessions |
-| `POST` | `/auth/refresh` | | `200` with `{ user, accessToken }`, and replaces the refresh cookie |
+| `POST` | `/auth/refresh` | | `200` with `{ accessToken }`, and replaces the refresh cookie |
 | `POST` | `/auth/logout` | | `204`, and clears the refresh cookie |
 
 Passwords need at least 8 characters. Access tokens last 15 minutes and refresh
@@ -230,7 +228,19 @@ Every group route needs an `Authorization: Bearer <accessToken>` header.
 | `POST` | `/groups/:id/expenses` | `{ expense: { description, amountCents, currency }, shares: [{ owerId, amountCents }] }` | The new expense, paid by you |
 | `POST` | `/groups/:id/settlements` | `{ userToId, amountCents, currency }` | The new settlement, paid by you |
 
-Admins see every group, not only their own.
+Admins see every group, not only their own. A share's `amountCents` can be `0`;
+shares of zero aren't stored.
+
+### Users
+
+Both routes need an `Authorization: Bearer <accessToken>` header.
+
+| Method | Route | Body | Returns |
+| ------ | ----- | ---- | ------- |
+| `GET` | `/users/me` | | You |
+| `GET` | `/users` | | Every user who hasn't been deleted. Admins only |
+
+Neither ever includes a password.
 
 ### Health
 
@@ -250,8 +260,9 @@ Errors come back as `{ "error": "..." }`, except for rate-limit responses:
 - `401`: the access token is missing, invalid or expired; the email or password
   is wrong; or the refresh cookie is missing or no longer valid. An expired
   access token has its own message, so a client knows to refresh.
-- `404`: the group doesn't exist, you aren't a member of it, or a user id in the
-  body doesn't exist.
+- `403`: you're not allowed to use the route, e.g. a regular user listing users.
+- `404`: the group doesn't exist, you aren't a member of it, a user id in the
+  body doesn't exist, or your own user has been deleted.
 - `409`: the record already exists, e.g. an email that's already registered.
 - `422`: the request breaks a rule, e.g. shares that don't add up to the total,
   or a user who isn't in the group.

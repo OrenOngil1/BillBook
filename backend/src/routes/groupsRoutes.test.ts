@@ -214,27 +214,6 @@ describe(`POST ${ROUTE}/:id/expenses`, () => {
         expect(prismaMock.expense.create).not.toHaveBeenCalled();
         expect((res.body.error as string).toLowerCase()).toMatch(/payer|share|expense/i);
     });
-
-    it("returns 422 when the creditor doesn't have a share", async () => {
-        const expense = {
-            description: "expense 1",
-            amountCents: 10_00,
-            currency: "ILS"
-        };
-
-        const shares = [
-            { owerId: 2, amountCents: 10_00 },
-        ];
-        
-        const res = await request(app)
-            .post(`${ROUTE}/1/expenses`)
-            .set(await bearer(USER_ID))
-            .send({ expense, shares })
-            .expect(422);
-        
-        expect(prismaMock.expense.create).not.toHaveBeenCalled();
-        expect((res.body.error as string).toLowerCase()).toMatch(/expense|share|people/i);
-    })
 });
 
 

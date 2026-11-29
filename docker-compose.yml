@@ -17,8 +17,8 @@ services:
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql://user:password@db:5432/db
       NODE_ENV: production
@@ -38,12 +38,15 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         VITE_API_URL: http://localhost:3000/api
     ports:
       - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
     
 volumes:
   postgres_data:

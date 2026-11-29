@@ -1,19 +1,37 @@
-import type { CreatedExpense, CreatedGroup, Expense, GroupLedger, GroupSummary, Settlement, Share, Stored } from "../types";
+import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from "@billbook/shared/groups";
+import type { RegisterInput, LoginInput } from "@billbook/shared/auth";
+import type { CreatedExpense, CreatedGroup, GroupLedger, GroupSummary, Session, Settlement, Stored, User } from "../types";
 import { apiClient } from "./client";
 
 export const groupsApi = {
-    getAll: () => apiClient<GroupSummary[]>(`groups/`),
+    getAll: () => apiClient<GroupSummary[]>(`groups`),
 
     getById: (id: number) => apiClient<GroupLedger>(`groups/${id}`),
 
-    create: (data: { name: string, userIds: number[] }) =>
-        apiClient<CreatedGroup>(`groups/`, { method: "POST", body: data }),
+    create: (data: CreateGroupInput) =>
+        apiClient<CreatedGroup>(`groups`, { method: "POST", body: data }),
 
-    createExpense: (id: number, data: {
-        expense: Omit<Expense, "payerId">,
-        shares: Share[]
-    }) => apiClient<CreatedExpense>(`groups/${id}/expenses`, { method: "POST", body: data }),
+    createExpense: (id: number, data: CreateExpenseInput) =>
+        apiClient<CreatedExpense>(`groups/${id}/expenses`, { method: "POST", body: data }),
 
-    createSettlement: (id: number, data: Omit<Settlement, "userFromId">) =>
+    createSettlement: (id: number, data: CreateSettlementInput) =>
         apiClient<Stored<Settlement>>(`groups/${id}/settlements`, { method: "POST", body: data })
-}
+};
+
+export const authApi = {
+    register: (data: RegisterInput) => 
+        apiClient<Session>("auth/register", { method: "POST", body: data }),
+
+    login: (data: LoginInput) => 
+        apiClient<Session>("auth/login", { method: "POST", body: data }),
+
+    refresh: () => apiClient<{ accessToken: string }>("auth/refresh", { method: "POST" }),
+
+    logout: () => apiClient<void>("auth/logout", { method: "POST" })
+};
+
+export const usersApi = {
+    getMe: () => apiClient<User>("users/me"),
+
+    getAll: () => apiClient<User[]>("users")
+};

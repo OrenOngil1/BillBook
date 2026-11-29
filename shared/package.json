@@ -1,0 +1,14 @@
+{
+  "name": "@billbook/shared",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./auth": "./src/auth.ts",
+    "./enums": "./src/enums.ts",
+    "./groups": "./src/groups.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

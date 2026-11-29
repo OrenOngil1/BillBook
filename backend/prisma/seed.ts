@@ -1,19 +1,22 @@
 import { prisma } from "../src/db.js";
 import { env } from "../src/env.js";
-import { Currency } from "../src/generated/prisma/enums.js";
+import { Currency, Role } from "../src/generated/prisma/enums.js";
 import { cleandb, createExpense, createGroup, createUser } from "./factories.js";
 
 if (env.NODE_ENV === "production") {
     throw new Error("Refusing to seed: NODE_ENV is production");
 }
 
+// Every seeded user signs in with <username>@example.com and this password. Development only.
+const PASSWORD = "password123";
+
 async function main() {
     await cleandb();
 
-    const alice = await createUser("alice");
-    const bob = await createUser("bob");
-    const carol = await createUser("carol");
-    const dave = await createUser("dave");
+    const alice = await createUser("alice", { password: PASSWORD, role: Role.ADMIN });
+    const bob = await createUser("bob", { password: PASSWORD });
+    const carol = await createUser("carol", { password: PASSWORD });
+    const dave = await createUser("dave", { password: PASSWORD });
 
     const trip = await createGroup("Eilat trip", [alice.id, bob.id, carol.id]);
 

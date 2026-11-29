@@ -182,6 +182,34 @@ describe("expenses", () => {
         ]);
     });
 
+    it("stores only the non-zero shares", async () => {
+        const { alice, bob, carol, group } = await createTrio();
+
+        // Alice pays for Bob alone; Carol is listed with nothing to pay.
+        await postExpense(group.id, alice, [
+            { owerId: bob.id, amountCents: SHARE_CENTS },
+            { owerId: carol.id, amountCents: 0 },
+        ]).expect(201);
+
+        expect(await prisma.share.findMany({ select: { owerId: true, amountCents: true } }))
+            .toEqual([{ owerId: bob.id, amountCents: SHARE_CENTS }]);
+    });
+
+    it("lets the payer cover others without a share of their own", async () => {
+        const { alice, bob, group } = await createTrio();
+
+        await postExpense(group.id, alice, equalShares(bob.id)).expect(201);
+
+        const asPayer = await getGroup(group.id, alice).expect(200);
+        expect(asPayer.body.balances).toEqual([
+            { userId: bob.id, username: bob.username, currency: CURRENCY, amountCents: SHARE_CENTS },
+        ]);
+        const asOwer = await getGroup(group.id, bob).expect(200);
+        expect(asOwer.body.balances).toEqual([
+            { userId: alice.id, username: alice.username, currency: CURRENCY, amountCents: -SHARE_CENTS },
+        ]);
+    });
+
     it("leaves a member's balance untouched by an expense they have no share in", async () => {
         const { alice, bob, carol, group } = await createTrio();
         await createExpense(group.id, alice.id, "drinks", CURRENCY, equalShares(alice.id, bob.id));

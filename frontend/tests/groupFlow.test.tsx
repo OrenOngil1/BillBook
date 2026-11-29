@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Currency, type GroupLedger, type GroupSummary, type Settlement, type Stored } from "../src/types";
 import AppRouter from "../src/routes/AppRouter";
 import { TEST_API_URL as API_URL, TEST_USER_ID } from "./env";
+import { createTestStore } from "./store";
+import { Provider } from "react-redux";
+import { setAccessToken } from "../src/api/accessToken";
 
 const ALICE = { id: TEST_USER_ID, username: "Alice" };
 const BOB = { id: 2, username: "Bob" };
@@ -33,7 +36,7 @@ function stubBackend() {
 
     function respond(route: string, body: string): Response {
         switch (route) {
-            case `GET ${API_URL}/groups/`:
+            case `GET ${API_URL}/groups`:
                 return Response.json(SUMMARIES);
             case `GET ${API_URL}/groups/${GROUP.id}`:
                 return Response.json(ledger);
@@ -63,14 +66,17 @@ function renderAppAt(path: string) {
     window.history.pushState({}, "", path);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-        <QueryClientProvider client={queryClient}>
-            <AppRouter />
-        </QueryClientProvider>
+        <Provider store={createTestStore()}>
+            <QueryClientProvider client={queryClient}>
+                <AppRouter />
+            </QueryClientProvider>
+        </Provider>
     );
 }
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    setAccessToken(null);
 });
 
 describe("group flow", () => {
@@ -87,6 +93,7 @@ describe("group flow", () => {
     it("records a settlement from the current user and shows it once the group reloads", async () => {
         const user = userEvent.setup();
         const fetchMock = stubBackend();
+        setAccessToken("alice-token");
         renderAppAt(`/groups/${GROUP.id}`);
 
         const settleWith = await screen.findByRole("combobox", { name: /^settle with/i });
@@ -99,7 +106,7 @@ describe("group flow", () => {
         await user.click(screen.getByRole("button", { name: /settle up/i }));
 
         // Payer name left out on purpose: how the page should name the current user is undecided.
-        expect(await screen.findByText(/has settled with Bob for 5\.00 USD$/)).toBeInTheDocument();
+        expect(await screen.findByText(/has settled with Bob for \$5\.00$/)).toBeInTheDocument();
 
         const [, postInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "POST") ?? [];
         expect(JSON.parse(postInit?.body as string)).toEqual({
@@ -107,6 +114,6 @@ describe("group flow", () => {
             amountCents: 500,
             currency: Currency.USD,
         });
-        expect(postInit?.headers).toMatchObject({ "X-User-Id": String(ALICE.id) });
+        expect(postInit?.headers).toMatchObject({ Authorization: "Bearer alice-token" });
     });
 });
