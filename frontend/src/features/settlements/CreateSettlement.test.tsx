@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { groupsApi } from "../../api/endpoints";
 import { Currency } from "../../types";
 import { ApiError } from "../../api/errors";
-import CreateSettlement from "./CreateSettelment";
+import CreateSettlement from "./CreateSettlement";
 
 vi.mock(import("../../api/endpoints"));
 

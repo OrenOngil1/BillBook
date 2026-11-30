@@ -64,7 +64,7 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: postgres://test:test@localhost:5432/testdb
-          JWT_ACCESS_SECRET: test-secret-at-least-32-chracters-long
+          JWT_ACCESS_SECRET: test-secret-at-least-32-characters-long
 
 
   test-frontend:
@@ -95,7 +95,7 @@ jobs:
         context: .
         file: backend/Dockerfile
         push: false
-        cache-from: type=ghs
+        cache-from: type=gha
         cache-to: type=gha,mode=max
     - name: Build frontend image
       uses: docker/build-push-action@v7
@@ -105,7 +105,7 @@ jobs:
         push: false
         build-args: |
           VITE_API_URL=http://localhost:3000
-        cache-from: type=ghs
+        cache-from: type=gha
         cache-to: type=gha,mode=max
 
 

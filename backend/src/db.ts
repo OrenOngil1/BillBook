@@ -1,7 +1,7 @@
 import { PrismaClient } from "./generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { env } from "./env.js";
-import { softDelete } from "./extentions/softDelete.js";
+import { softDelete } from "./extensions/softDelete.js";
 
 function createPrismaClient() {
     const adapter = new PrismaPg({

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { groupsApi } from "../../api/endpoints";
 import { DELETED_USER, isActiveUser } from "../../types";
 import BalanceEntries from "../../components/BalanceEntries";
-import CreateSettlement from "../settlements/CreateSettelment";
+import CreateSettlement from "../settlements/CreateSettlement";
 import CreateExpense from "../expenses/CreateExpense";
 import { useAppSelector } from "../../store/hooks";
 import { formatCents } from "../../utils/money";
