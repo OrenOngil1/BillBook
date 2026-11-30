@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 BillBook is an expense-splitting app (groups, expenses split into shares, settlements, per-user balances).
 
 - `backend/` — Express 5 + Prisma 7 + PostgreSQL 18, TypeScript 6, ESM.
-- `frontend/` — Vite + React 19 + React Router + TanStack 
+- `frontend/` — Vite + React 19 + React Router + TanStack Query + Redux Toolkit (auth state) + react-hook-form.
 
 ## Common Commands
 
@@ -24,7 +24,7 @@ docker compose up --build               # full stack
 ## Testing
 
 Unit tests: *.test.ts next to source files
-Integration tests: *.test.ts in a seperate tests/ folder
+Integration tests: *.test.ts in a separate tests/ folder. Backend integration tests run against `testdb` (from `backend/.env.test`) and need the PostgreSQL container running.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ Integration tests: *.test.ts in a seperate tests/ folder
 - IMPORTANT: Always use curly braces for single-line if/for/else
 - IMPORTANT: Use early return pattern
 - Prisma error codes mapped to HTTP responses
-- No default exports except for React components
+- No default exports except for React components and Express Routers
 
 ### Prisma 7 specifics
 
@@ -54,7 +54,11 @@ This is Prisma 7, which differs from older versions most documentation describes
 
 The filter applies to queries on the `user` model only, not to users reached through relations (e.g. `group.members`). The database enforces the pairing with CHECK constraints (`email`/`username` are null exactly when `deletedAt` is set); these were hand-written in the `add_soft_delete` migration SQL and are not visible in `schema.prisma`.
 
-### Not built yet
+The client in `src/db.ts` globally omits `user.password` and `user.deletedAt`. Opt back in per query with `omit: { password: false }` (only login needs it). To list every user, deleted ones included, pass `where: { deletedAt: {} }`: an empty filter opts out of the soft-delete rewrite and matches all rows.
 
-- **Auth.** The acting user's id currently comes from a request placeholder header. TODOs mark where the token's `sub` claim will replace it.
-- **Request validation.** Bodies are not validated (zod is only used for env). As a stopgap, `errorHandler` maps `PrismaClientValidationError` to 400; that is marked to become a 500 once validation exists.
+### Auth and validation
+
+- `authenticate` verifies the JWT access token and sets `req.user` (`{ id, role }`); `authorize("ADMIN")` returns 403 for any other role. Admin endpoints live in `src/routes/adminRoutes.ts` under `/api/admin`, guarded once with `router.use(authenticate, authorize("ADMIN"))`.
+- Request bodies are validated with `validate(schema)` using the zod schemas in `shared/`; route params are parsed with the schemas in `@billbook/shared/params`. The frontend forms use the same schemas.
+- `PrismaClientValidationError` maps to 500: since bodies are validated first, reaching Prisma with bad input is a server bug.
+- Frontend: `ProtectedRoutes` requires sign-in and `AdminRoutes` (nested inside it) requires the `ADMIN` role. Both are UX only; the backend enforces access.

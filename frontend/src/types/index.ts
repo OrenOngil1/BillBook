@@ -28,6 +28,11 @@ export type GroupDetails = Group & {
 
 export type CreatedGroup = Group & { members: Member[] };
 
+// Admin endpoints also return soft-deleted users, so deletedAt is exposed.
+export type AdminUser = User & { deletedAt: string | null };
+
+export type AdminGroup = Group & { inviteCode: string; updatedAt: string; members: Member[] };
+
 export type CreatedExpense = Stored<Expense> & { shares: Stored<Share>[] };
 
 // Soft-deleted users keep their rows but lose their username (null in the API).

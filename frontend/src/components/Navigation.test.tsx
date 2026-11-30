@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router";
 import { authApi } from "../api/endpoints";
 import { initializeAuth } from "../features/auth/authSlice";
-import { createTestStore } from "../../tests/store";
+import { createTestStore, TEST_USER } from "../../tests/store";
 import Navigation from "./Navigation";
 
 vi.mock(import("../api/endpoints"));
@@ -42,6 +42,16 @@ describe("Navigation", () => {
         renderNav(createTestStore(null));
 
         expect(linkNames()).toEqual(["Sign up", "Sign in"]);
+    });
+
+    it("links to the admin panel for admins only", () => {
+        renderNav(createTestStore({ ...TEST_USER, role: "ADMIN" }));
+        expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+    });
+
+    it("hides the admin link from regular users", () => {
+        renderNav(createTestStore());
+        expect(linkNames()).toEqual(["Home"]);
     });
 
     it("signs out, then offers sign up and sign in", async () => {

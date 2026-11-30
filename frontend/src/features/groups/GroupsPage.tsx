@@ -8,7 +8,7 @@ export default function GroupsPage() {
     const navigate = useNavigate();
     const { isPending, error, data } = useQuery({
         queryKey: ["groups"],
-        queryFn: () => groupsApi.getAll()
+        queryFn: () => groupsApi.getAllMy()
     });
 
     if (isPending) {

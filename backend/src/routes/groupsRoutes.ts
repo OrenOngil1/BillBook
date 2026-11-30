@@ -12,11 +12,11 @@ import { groupParamsSchema } from '@billbook/shared/params';
 
 const router = Router();
 
-router.get("/", authenticate, async (req: Request, res: Response) => {
-    const { id: userId, role } = req.user!;
+router.get("/me", authenticate, async (req: Request, res: Response) => {
+    const { id: userId } = req.user!;
 
     const groupsFullDetails = await prisma.group.findMany({
-        where: role === "ADMIN" ? {} : { members: { some: { id: userId } } },
+        where: { members: { some: { id: userId } } },
         omit: { updatedAt: true },
         include: {
             members: {
@@ -172,6 +172,5 @@ router.post("/:id/settlements", authenticate, validate(createSettlementSchema), 
 
     res.status(201).json(result);
 });
-
 
 export default router;

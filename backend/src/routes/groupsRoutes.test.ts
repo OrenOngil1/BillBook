@@ -243,7 +243,7 @@ describe("authentication", () => {
         { cond: "the header isn't a bearer token", headers: { Authorization: "Basic abc" } },
         { cond: "the token isn't a valid JWT", headers: { Authorization: "Bearer abc" } }
     ])("returns 401 when $cond", async ({ headers }) => {
-        await request(app).get(`${ROUTE}/`).set(headers).expect(401);
+        await request(app).get(`${ROUTE}/me`).set(headers).expect(401);
 
         expect(prismaMock.group.findMany).not.toHaveBeenCalled();
     });

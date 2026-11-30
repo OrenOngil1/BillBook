@@ -36,7 +36,7 @@ const LEDGER: GroupLedger = {
 function stubGroupBackend() {
     const ledger = structuredClone(LEDGER);
     return stubBackend({
-        "GET /groups": () => Response.json(SUMMARIES),
+        "GET /groups/me": () => Response.json(SUMMARIES),
         [`GET /groups/${GROUP.id}`]: () => Response.json(ledger),
         [`GET /invites/${LEDGER.group.inviteCode}`]: () => Response.json({ name: GROUP.name }),
         [`POST /groups/${GROUP.id}/settlements`]: (init) => {

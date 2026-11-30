@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe("GroupsPage", () => {
     it("renders a card with name, link and balances for every group", async () => {
-        vi.mocked(groupsApi.getAll).mockResolvedValue(GROUP_SUMMARIES);
+        vi.mocked(groupsApi.getAllMy).mockResolvedValue(GROUP_SUMMARIES);
         renderPage();
 
         expect(await screen.findByRole("heading", { level: 1, name: "Groups" })).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe("GroupsPage", () => {
     it("hides soft-deleted members' balances without losing a slot of the 3-balance preview", async () => {
         const balance = (userId: number, username: string | null) =>
             ({ userId, username, currency: Currency.USD, amountCents: 100 });
-        vi.mocked(groupsApi.getAll).mockResolvedValue([{
+        vi.mocked(groupsApi.getAllMy).mockResolvedValue([{
             group: GROUP_SUMMARIES[0].group,
             balances: [balance(9, null), balance(2, "Bob"), balance(3, "Carol"), balance(4, "Dan")],
         }]);
@@ -75,7 +75,7 @@ describe("GroupsPage", () => {
 
     it("shows the error message when fetching groups fails", async () => {
         const message = "Could not load groups";
-        vi.mocked(groupsApi.getAll).mockRejectedValue(new ApiError(500, message));
+        vi.mocked(groupsApi.getAllMy).mockRejectedValue(new ApiError(500, message));
         renderPage();
 
         expect(await screen.findByText(message)).toBeInTheDocument();

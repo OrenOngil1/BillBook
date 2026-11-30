@@ -4,7 +4,7 @@ import { logout } from "../features/auth/authSlice";
 
 
 export default function Navigation() {
-    const { isLoading, isAuthenticated } = useAppSelector((state) => state.auth);
+    const { isLoading, isAuthenticated, user } = useAppSelector((state) => state.auth);
     const dispatch = useAppDispatch();
 
     return (
@@ -13,6 +13,7 @@ export default function Navigation() {
             isAuthenticated ?
                 <>
                     <Link to="/">Home</Link>
+                    {user!.role === "ADMIN" && <Link to="/admin">Admin</Link>}
                     <button onClick={() => void dispatch(logout())}>Sign out</button>
                 </>
                 :

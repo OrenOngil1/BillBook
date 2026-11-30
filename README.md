@@ -128,7 +128,12 @@ cd frontend && npm run dev    # app on http://localhost:5173
 
 Open <http://localhost:5173> and sign up, or sign in as one of the sample users
 from the seed script: `alice`, `bob`, `carol` or `dave`, each at
-`<name>@example.com` with the password `password123`. Alice is an admin.
+`<name>@example.com` with the password `password123`. Alice is an admin, so she
+also gets an **Admin** link to the admin panel at `/admin`, where she can see
+every user and group and delete users.
+
+To add people to a group, open it and use **Copy link**. Anyone who's signed in
+and opens that invite link can join.
 
 ### Using the API directly
 
@@ -143,7 +148,7 @@ curl -c cookies.txt -X POST http://localhost:3000/api/auth/register \
 The response holds an `accessToken`. Send it with each group request:
 
 ```bash
-curl http://localhost:3000/api/groups -H "Authorization: Bearer <accessToken>"
+curl http://localhost:3000/api/groups/me -H "Authorization: Bearer <accessToken>"
 ```
 
 Access tokens expire after 15 minutes. To get a new one, refresh with the cookie:
@@ -189,11 +194,12 @@ build locally. A real deployment sets its own secret through the environment.
 - **Signing out doesn't end the access token.** Signing out deletes the refresh token,
   but an access token that was already issued keeps working until it expires, up
   to 15 minutes later.
-- **Admins can only be made in the database.** Users with the `ADMIN` role can see
-  every group and list every user, but nothing in the API assigns that role (the
-  seed script makes Alice one), and the app has no admin pages.
-- **No user management beyond registering.** Users can't be edited or deleted
-  through the API. Groups can be created through the API, but not from the app.
+- **Admins can only be made in the database.** Nothing in the API or the app
+  assigns the `ADMIN` role; the seed script makes Alice one.
+- **Users can't manage their own accounts.** Nobody can edit their details, and
+  only an admin can delete a user.
+- **Invite links can't be revoked.** A group's invite code never changes, so anyone
+  who has the link can join. Members also can't leave a group.
 - **Rate limits live in memory.** Counts are kept per server process and reset when
   it restarts.
 
@@ -222,25 +228,43 @@ Every group route needs an `Authorization: Bearer <accessToken>` header.
 
 | Method | Route | Body | Returns |
 | ------ | ----- | ---- | ------- |
-| `GET` | `/groups` | | Your groups, each with your balances |
-| `GET` | `/groups/:id` | | The group, its members, the expenses and settlements involving you, and your balances |
-| `POST` | `/groups` | `{ name, memberIds }` | The new group. You're added as a member automatically |
+| `GET` | `/groups/me` | | Your groups, each with your balances |
+| `GET` | `/groups/:id` | | The group with its invite code, its members, the expenses and settlements involving you, and your balances |
+| `POST` | `/groups` | `{ name }` | `201` with the new group. You're its only member; others join through its invite code |
 | `POST` | `/groups/:id/expenses` | `{ expense: { description, amountCents, currency }, shares: [{ owerId, amountCents }] }` | The new expense, paid by you |
 | `POST` | `/groups/:id/settlements` | `{ userToId, amountCents, currency }` | The new settlement, paid by you |
 
-Admins see every group, not only their own. A share's `amountCents` can be `0`;
-shares of zero aren't stored.
+Admins can open any group by id; to list every group, see [Admin](#admin).
+A share's `amountCents` can be `0`; shares of zero aren't stored.
 
-### Users
+### Invites
 
-Both routes need an `Authorization: Bearer <accessToken>` header.
+Both routes need an `Authorization: Bearer <accessToken>` header. `:code` is a
+group's invite code, a UUID.
 
 | Method | Route | Body | Returns |
 | ------ | ----- | ---- | ------- |
-| `GET` | `/users/me` | | You |
-| `GET` | `/users` | | Every user who hasn't been deleted. Admins only |
+| `GET` | `/invites/:code` | | `{ name }` of the group the code belongs to |
+| `POST` | `/invites/:code` | | `{ id }` of the group, after adding you to it. Joining a group you're already in changes nothing |
 
-Neither ever includes a password.
+### Users
+
+Needs an `Authorization: Bearer <accessToken>` header.
+
+| Method | Route | Body | Returns |
+| ------ | ----- | ---- | ------- |
+| `GET` | `/users/me` | | You, without your password |
+
+### Admin
+
+Every admin route needs an `Authorization: Bearer <accessToken>` header from a
+user with the `ADMIN` role; anyone else gets `403`.
+
+| Method | Route | Body | Returns |
+| ------ | ----- | ---- | ------- |
+| `GET` | `/admin/users` | | Every user, deleted ones included, with `deletedAt`. Never includes passwords |
+| `DELETE` | `/admin/users/:id` | | `204`. Soft-deletes the user and ends all their sessions. You can't delete yourself |
+| `GET` | `/admin/groups` | | Every group with its invite code and members. Deleted members have a `null` username |
 
 ### Health
 
@@ -260,12 +284,14 @@ Errors come back as `{ "error": "..." }`, except for rate-limit responses:
 - `401`: the access token is missing, invalid or expired; the email or password
   is wrong; or the refresh cookie is missing or no longer valid. An expired
   access token has its own message, so a client knows to refresh.
-- `403`: you're not allowed to use the route, e.g. a regular user listing users.
-- `404`: the group doesn't exist, you aren't a member of it, a user id in the
-  body doesn't exist, or your own user has been deleted.
+- `403`: you're not allowed to use the route, e.g. a regular user calling an
+  admin route.
+- `404`: the group doesn't exist, you aren't a member of it, an invite code
+  doesn't match any group, a user doesn't exist or is already deleted, or your
+  own user has been deleted.
 - `409`: the record already exists, e.g. an email that's already registered.
 - `422`: the request breaks a rule, e.g. shares that don't add up to the total,
-  or a user who isn't in the group.
+  a user who isn't in the group, or an admin deleting their own account.
 - `429`: too many requests. Each IP gets 100 API requests and 5 failed auth
   requests per 15 minutes.
 

@@ -60,7 +60,7 @@ describe("session lifecycle", () => {
 
         // The access token from a refresh is accepted by the protected routes.
         await request(app)
-            .get("/api/groups")
+            .get("/api/groups/me")
             .set("Authorization", `Bearer ${refreshed.body.accessToken}`)
             .expect(200);
 

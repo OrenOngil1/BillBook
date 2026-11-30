@@ -1,4 +1,7 @@
-import { Route, Routes, BrowserRouter } from "react-router";
+import { Route, Routes, BrowserRouter, Navigate } from "react-router";
+import AdminRoutes from "./AdminRoutes";
+import AdminUsersPage from "../features/admin/AdminUsersPage";
+import AdminGroupsPage from "../features/admin/AdminGroupsPage";
 import GroupsPage from "../features/groups/GroupsPage";
 import GroupPage from "../features/groups/GroupPage";
 import ProtectedRoutes from "./ProtectedRouters";
@@ -13,8 +16,10 @@ export default function AppRouter() {
         <BrowserRouter>
             <Routes>
                 <Route element={<Layout />}>
+                
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="login" element={<LoginPage />} />
+
                     <Route element={<ProtectedRoutes />}>
                         <Route path="/" element={<GroupsPage />}/>
                         <Route path="groups">
@@ -22,7 +27,13 @@ export default function AppRouter() {
                             <Route path="create" element={<CreateGroupPage />} />
                         </Route>
                         <Route path="invites/:code" element={<JoinPage />} />
-                    </Route>        
+                        <Route path="admin" element={<AdminRoutes />}>
+                            <Route index element={<Navigate to="users" replace />} />
+                            <Route path="users" element={<AdminUsersPage />} />
+                            <Route path="groups" element={<AdminGroupsPage />} />
+                        </Route>
+                    </Route>
+
                 </Route>
             </Routes>
         </BrowserRouter>

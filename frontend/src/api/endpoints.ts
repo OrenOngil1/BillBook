@@ -1,10 +1,11 @@
 import type { CreateExpenseInput, CreateGroupInput, CreateSettlementInput } from "@billbook/shared/groups";
 import type { RegisterInput, LoginInput } from "@billbook/shared/auth";
-import type { CreatedExpense, CreatedGroup, GroupLedger, GroupSummary, Session, Settlement, Stored, User } from "../types";
+import type { AdminGroup, AdminUser, CreatedExpense, CreatedGroup } from "../types";
+import type { GroupLedger, GroupSummary, Session, Settlement, Stored, User } from "../types";
 import { apiClient } from "./client";
 
 export const groupsApi = {
-    getAll: () => apiClient<GroupSummary[]>(`groups`),
+    getAllMy: () => apiClient<GroupSummary[]>(`groups/me`),
 
     getById: (id: number) => apiClient<GroupLedger>(`groups/${id}`),
 
@@ -32,12 +33,18 @@ export const authApi = {
 
 export const usersApi = {
     getMe: () => apiClient<User>("users/me"),
-
-    getAll: () => apiClient<User[]>("users")
 };
 
 export const invitesApi = {
     getByCode: (code: string) => apiClient<{ name: string }>(`invites/${code}`),
 
     join: (code: string) => apiClient<{ id: number }>(`invites/${code}`, { method: "POST" })
-}
+};
+
+export const adminApi = {
+    getAllUsers: () => apiClient<AdminUser[]>("admin/users"),
+
+    deleteUserById: (id: number) => apiClient(`admin/users/${id}`, { method: "DELETE" }),
+
+    getAllGroups: () => apiClient<AdminGroup[]>("admin/groups")
+};

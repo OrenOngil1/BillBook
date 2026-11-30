@@ -2,7 +2,6 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { prisma } from '../db.js';
 import { authenticate } from '../middleware/authenticate.js';
-import { authorize } from '../middleware/authorize.js';
 
 const router = Router();
 
@@ -18,11 +17,6 @@ router.get("/me", authenticate, async (req: Request, res: Response) => {
     }
     
     res.json(user);
-});
-
-router.get("/", authenticate, authorize("ADMIN"), async (_req: Request, res: Response) => {
-    const users = await prisma.user.findMany();
-    res.json(users);
 });
 
 export default router;

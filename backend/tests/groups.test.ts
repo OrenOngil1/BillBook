@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import request from "supertest";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
-import { createAuthedUser, type AuthedUser } from "./auth.js";
+import { bearer, createAuthedUser, type AuthedUser } from "./auth.js";
 import { cleandb, createGroup, createExpense, type ShareInput } from "../prisma/factories.js";
 
 const ROUTE = "/api/groups";
@@ -23,7 +23,7 @@ function getGroup(groupId: number, user: AuthedUser) {
 }
 
 function listGroups(user: AuthedUser) {
-    return request(app).get(`${ROUTE}/`).set(user.auth);
+    return request(app).get(`${ROUTE}/me`).set(user.auth);
 }
 
 function postExpense(groupId: number, payer: AuthedUser, shares: ShareInput[]) {
@@ -100,6 +100,15 @@ describe("group list", () => {
 
         expect(res.body).toHaveLength(1);
         expect(res.body[0].group).toMatchObject({ id: group.id, name: "trip" });
+    });
+
+    it("returns only an admin's own groups too; /admin/groups lists the rest", async () => {
+        const { alice, bob, group } = await createTrio();
+        await createGroup("not alice's", [bob.id]);
+
+        const res = await request(app).get(`${ROUTE}/me`).set(await bearer(alice.id, "ADMIN")).expect(200);
+
+        expect(res.body.map((summary: { group: { id: number } }) => summary.group.id)).toEqual([group.id]);
     });
 
     it("keeps each group's balances inside that group", async () => {

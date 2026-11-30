@@ -39,25 +39,3 @@ describe(`GET ${ROUTE}/me`, () => {
         await request(app).get(`${ROUTE}/me`).expect(401);
     });
 });
-
-describe(`GET ${ROUTE}/`, () => {
-    it("lists active users for an admin, without passwords", async () => {
-        const admin = await createUser("admin");
-        const bob = await createUser("bob");
-        const gone = await createUser("gone");
-        await prisma.user.softDelete({ where: { id: gone.id } });
-
-        const res = await request(app).get(`${ROUTE}/`).set(await bearer(admin.id, "ADMIN")).expect(200);
-
-        expect(res.body.map((u: { id: number }) => u.id).sort()).toEqual([admin.id, bob.id].sort());
-        for (const user of res.body) {
-            expect(user).not.toHaveProperty("password");
-        }
-    });
-
-    it("returns 403 for a regular user", async () => {
-        const bob = await createUser("bob");
-
-        await request(app).get(`${ROUTE}/`).set(await bearer(bob.id)).expect(403);
-    });
-});
